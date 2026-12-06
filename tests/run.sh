@@ -1,0 +1,13 @@
+#!/bin/sh
+# Host test: python3 tests/run.sh  (from the module folder)
+cd "$(dirname "$0")/.." || exit 1
+out=$(python3 memmap.py --map tests/sample.map --config memmap_config.h) || exit 1
+fail=0
+chk() { echo "$out" | grep -E "$1" >/dev/null && echo "ok   $2" || { echo "FAIL $2"; fail=1; }; }
+chk '^module: korz-epaper +15\.0 ' "epaper flash 15.0 KB (first entry of a section is counted)"
+chk '^module: lvgl +0\.0 +0\.0% +16\.0 ' "lvgl RAM 16.0 KB"
+chk '^module: keyfx +4\.0 .* 0\.8 ' "keyfx 4.0 flash / 0.8 RAM"
+chk '^Zephyr: subsys/bluetooth +12\.0 ' "bluetooth 12.0 KB"
+chk '^ZMK: behaviors +1\.0 ' "ZMK behaviors 1.0 KB"
+python3 memmap.py --dir /nonexistent >/dev/null && echo "ok   missing map does not fail" || { echo "FAIL missing map"; fail=1; }
+exit $fail
