@@ -45,3 +45,16 @@ build log (those lines stay the authority).
 `sh tests/run.sh` checks the script against a sample map. The CMake hook was written from
 Zephyr's documented `extra_post_build_commands` mechanism but has not been run in a real
 Zephyr build here.
+
+## Look inside a group (optional)
+
+To see what is inside one row, copy `memmap_config.h` to your `config/` folder and add, for example:
+
+```c
+#define MEMMAP_DETAIL("ZMK: behaviors")
+#define MEMMAP_DETAIL_ROWS 15
+```
+
+The text is a regex matched against the group name in the table (use one line per group). After the
+table the log shows that group's largest objects and sections, with flash and RAM. Variables show
+their symbol name (for example `.bss.my_buffer`).

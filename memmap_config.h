@@ -12,6 +12,14 @@
 /* Show only the biggest N rows (0 = show all). */
 #define MEMMAP_ROWS 0
 
+/* Look inside a group: list its largest objects and sections (symbol names for variables).
+ * The text is a Python regex matched against the group name shown in the table; use as many
+ * lines as you like. MEMMAP_DETAIL_ROWS = how many entries per group (0 = all).
+ *
+ * #define MEMMAP_DETAIL("ZMK: behaviors")
+ */
+#define MEMMAP_DETAIL_ROWS 15
+
 /*
  * Your own groups (optional). The first rule whose pattern matches the object file's path
  * wins, and your rules are checked BEFORE the automatic grouping. Pattern = Python regex.

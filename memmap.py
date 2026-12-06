@@ -40,14 +40,22 @@ def where(hdr):
 
 
 def read_config(path):
-    cfg = {"MEMMAP_FLASH_KB": 792.0, "MEMMAP_RAM_KB": 256.0, "MEMMAP_ROWS": 0}
+    cfg = {"MEMMAP_FLASH_KB": 792.0, "MEMMAP_RAM_KB": 256.0, "MEMMAP_ROWS": 0, "MEMMAP_DETAIL_ROWS": 15}
     rules = []
+    cfg["details"] = []
     if not path or not os.path.exists(path):
         return cfg, rules
     for line in open(path, errors="replace"):
         m = re.match(r"\s*#define\s+(MEMMAP_\w+)\s+([0-9.]+)\s*(?:/\*.*)?$", line)
         if m and m.group(1) in cfg:
             cfg[m.group(1)] = float(m.group(2))
+            continue
+        m = re.match(r'\s*#define\s+MEMMAP_DETAIL\(\s*"(.*?)"\s*\)', line)
+        if m:
+            try:
+                cfg["details"].append(re.compile(m.group(1)))
+            except re.error as e:
+                print(f"KORZ MEMMAP: bad detail pattern '{m.group(1)}': {e}")
             continue
         m = re.match(r'\s*#define\s+MEMMAP_GROUP\(\s*"(.*?)"\s*,\s*"(.*?)"\s*\)', line)
         if m:
@@ -115,6 +123,7 @@ def main():
     i = txt.find("Linker script and memory map")
     txt = txt[i:] if i >= 0 else txt
     fl, rm = collections.Counter(), collections.Counter()
+    det = collections.defaultdict(lambda: collections.defaultdict(lambda: [0, 0]))
     heads = [(h.start(), (int(h.group(2), 16), h.group(4))) for h in HDR.finditer(txt)]
     starts = [p for p, _ in heads]
     for m in SEC.finditer(txt):
@@ -132,6 +141,10 @@ def main():
             fl[grp] += size
         if in_r:
             rm[grp] += size
+        if cfg["details"] and any(r.search(grp) for r in cfg["details"]):
+            d = det[grp][(path.rsplit("/", 1)[-1], m.group(1))]
+            d[0] += size if in_f else 0
+            d[1] += size if in_r else 0
     # what the linker really placed (output sections) - the difference is padding/alignment and
     # data that belongs to no object file; it gets its own row so the table adds up
     flash_tot = ram_tot = 0
@@ -165,6 +178,15 @@ def main():
         big = sorted(((int(h.group(3), 16), h.group(1), int(h.group(2), 16), h.group(4)) for h in HDR.finditer(txt)), reverse=True)[:12]
         out.append("  largest output sections seen (size, name, address, load address): " + "; ".join(
             f"{sz} {nm} 0x{ad:x}" + (f" lma 0x{lm}" if lm else "") for sz, nm, ad, lm in big))
+    for grp in sorted(det, key=lambda g: -(fl[g] + rm[g])):
+        items = sorted(det[grp].items(), key=lambda kv: -(kv[1][0] + kv[1][1]))
+        n = int(cfg["MEMMAP_DETAIL_ROWS"]) or len(items)
+        out.append("")
+        out.append(f"--- detail: {grp} (largest {min(n, len(items))} of {len(items)} entries) ---")
+        out.append(f"{'flash KB':>9s} {'RAM KB':>8s}  object  section")
+        for (obj, sec), (f, r) in items[:n]:
+            out.append(f"{f/1024:9.2f} {r/1024:8.2f}  {obj}  {sec}")
+        out.append("--- end detail ---")
     out.append("(TOTAL should be close to the 'Memory region' FLASH/RAM lines at the end of the log.)")
     out.append("=== end KORZ MEMMAP ===")
     print("\n".join(out))
