@@ -1,0 +1,11 @@
+# korz-memmap: prints flash and RAM use per module at the end of the build.
+
+config KORZ_MEMMAP
+	bool "Print flash/RAM use per module at the end of the build"
+	default n
+	help
+	  After the firmware is linked, run memmap.py on the linker map and print a table
+	  (one row per module) into the build log. Search the log for "KORZ MEMMAP".
+	  Never fails the build: if anything goes wrong it prints a note and carries on.
+	  Sizes of the chip and optional grouping rules live in memmap_config.h
+	  (copy it to your config/ folder to change it).
