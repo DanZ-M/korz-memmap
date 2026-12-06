@@ -7,7 +7,7 @@ RAM              0x0000000020000000 0x0000000000040000 xrw
 Linker script and memory map
 
 
-text            0x0000000000026000     0x9000
+text            0x0000000000026000     0x9800
  .text.epd_commit
                 0x0000000000026100     0x2000 modules/korz-epaper/libmodules__korz-epaper.a(korz_ssd1681_fast.c.obj)
  .text.epd_build_waveform
@@ -16,6 +16,10 @@ text            0x0000000000026000     0x9000
                 0x0000000000028900     0x1000 modules/keyfx/libmodules__keyfx.a(keyfx_engine.c.obj)
  .text.behavior_macro
                 0x0000000000029900      0x400 app/libapp.a(behavior_macro.c.obj)
+ .text.hold_tap
+                0x0000000000029900      0x400 app/CMakeFiles/app.dir/__w/zmkconf/zmkconf/korz-keys/src/hold_tap.c.obj
+ .text.zmk_own
+                0x0000000000029900      0x400 app/CMakeFiles/app.dir/__w/zmkconf/zmkconf/zmk/app/src/behaviors/b.c.obj
  .text.bt_att_recv
                 0x0000000000029d00     0x3000 zephyr/subsys/bluetooth/host/libsubsys__bluetooth__host.a(att.c.obj)
  .text.z_sched
@@ -32,6 +36,10 @@ bss             0x0000000020000000     0x4400
                 0x0000000020000000     0x4000 modules/lvgl/libmodules__lvgl.a(lv_mem.c.obj)
  .bss.keyfx_buf
                 0x0000000020004000      0x300 modules/keyfx/libmodules__keyfx.a(keyfx_engine.c.obj)
+
+noinit          0x0000000020004400      0x800
+ .noinit./__w/zmkconf/zmkconf/zmk/app/src/main.c.7
+                0x0000000020004400      0x800 zephyr/libzephyr.a(thread.c.obj)
 
 .debug_info     0x0000000000000000   0x100000
  .debug_info    0x0000000000000000    0x80000 modules/korz-epaper/libmodules__korz-epaper.a(epd_icons.c.obj)

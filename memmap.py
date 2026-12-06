@@ -17,9 +17,9 @@ Never fails the build: any problem prints one line and exits 0.
 """
 import argparse, bisect, collections, glob, os, re, sys
 
-# input section line: one space/tab at the line start, only [ \t] between fields (a section
+# input section line (the name can hold '/' : Zephyr puts the source file name into __noinit sections): one space/tab at the line start, only [ \t] between fields (a section
 # header such as ".text 0xADDR 0xSIZE" must not swallow the line that follows it)
-SEC = re.compile(r"^[ \t](\.[\w.\-$]+)[ \t]*(?:\n[ \t]+)?0x([0-9a-f]+)[ \t]+0x([0-9a-f]+)[ \t]+(\S+)", re.M)
+SEC = re.compile(r"^[ \t](\.\S+)[ \t]*(?:\n[ \t]+)?0x([0-9a-f]+)[ \t]+0x([0-9a-f]+)[ \t]+(\S+)", re.M)
 # output section header: starts in column 0, e.g. "text 0x26000 0x7f000" or "datas 0x2000 0x40 load address 0xb0000"
 # (Zephyr names most output sections WITHOUT a leading dot: text, rodata, datas, bss, noinit, ...)
 HDR = re.compile(r"^([.\w][\w.\-$]*)[ \t]*(?:\n[ \t]+)?0x([0-9a-f]+)[ \t]+0x([0-9a-f]+)(?:[ \t]+load address 0x([0-9a-f]+))?", re.M)
@@ -68,6 +68,11 @@ def auto_group(path):
     m = re.search(r"(?:^|/)modules/([^/]+)/", p)
     if m:
         return "module: " + m.group(1)
+    if "app.dir/" in p:
+        comps = p.split("app.dir/", 1)[1].split("/")
+        zmk_own = any(c == "zmk" and i + 1 < len(comps) and comps[i + 1] == "app" for i, c in enumerate(comps))
+        if not zmk_own and "src" in comps and comps.index("src") > 0:
+            return "module: " + comps[comps.index("src") - 1] + " (built into app)"
     if p.startswith("app/") or "/app.dir/" in p or "libapp.a" in p:
         for name, rx in ZMK_AREAS:
             if re.search(rx, os.path.basename(p), re.I):
