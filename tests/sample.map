@@ -7,7 +7,7 @@ RAM              0x0000000020000000 0x0000000000040000 xrw
 Linker script and memory map
 
 
-.text           0x0000000000026000    0x80000
+.text           0x0000000000026000     0x9000
  .text.epd_commit
                 0x0000000000026100     0x2000 modules/korz-epaper/libmodules__korz-epaper.a(korz_ssd1681_fast.c.obj)
  .text.epd_build_waveform
@@ -21,11 +21,21 @@ Linker script and memory map
  .text.z_sched
                 0x000000000002cd00      0x600 zephyr/libzephyr.a(sched.c.obj)
  .text.memcpy   0x000000000002d300       0x40 /opt/zephyr-sdk-0.16.9/arm-zephyr-eabi/lib/thumb/v7e-m/nofp/libc.a(memcpy.o)
- .rodata.icons  0x000000000002d340     0x1400 modules/korz-epaper/libmodules__korz-epaper.a(epd_icons.c.obj)
+ *fill*         0x000000000002d340       0x40
+ .rodata.icons  0x000000000002d380     0x1400 modules/korz-epaper/libmodules__korz-epaper.a(epd_icons.c.obj)
 
-.bss            0x0000000020000000     0x5000
+.data           0x0000000020004300       0x10 load address 0x000000000002f000
+ .data.counter  0x0000000020004300       0x10 app/libapp.a(combo.c.obj)
+
+.bss            0x0000000020000000     0x4400
  .bss.lvgl_heap
                 0x0000000020000000     0x4000 modules/lvgl/libmodules__lvgl.a(lv_mem.c.obj)
  .bss.keyfx_buf
                 0x0000000020004000      0x300 modules/keyfx/libmodules__keyfx.a(keyfx_engine.c.obj)
- .data.counter  0x0000000020004300       0x10 app/libapp.a(combo.c.obj)
+
+.debug_info     0x0000000000000000   0x100000
+ .debug_info    0x0000000000000000    0x80000 modules/korz-epaper/libmodules__korz-epaper.a(epd_icons.c.obj)
+ .debug_str     0x0000000000080000    0x40000 app/libapp.a(combo.c.obj)
+
+.comment        0x0000000000000000       0x20
+ .comment       0x0000000000000000       0x20 zephyr/libzephyr.a(sched.c.obj)

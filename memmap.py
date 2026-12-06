@@ -15,20 +15,27 @@ the path: your MEMMAP_GROUP rules first, then automatic grouping:
 Flash = .text .rodata .data(initial values) ; RAM = .bss .noinit .data.
 Never fails the build: any problem prints one line and exits 0.
 """
-import argparse, collections, glob, os, re, sys
+import argparse, bisect, collections, glob, os, re, sys
 
-# one space/tab at the line start; only [ \t] (never a newline) between fields, so a section
-# header such as ".text 0xADDR 0xSIZE" cannot swallow the line that follows it
+# input section line: one space/tab at the line start, only [ \t] between fields (a section
+# header such as ".text 0xADDR 0xSIZE" must not swallow the line that follows it)
 SEC = re.compile(r"^[ \t](\.[\w.\-$]+)[ \t]*(?:\n[ \t]+)?0x([0-9a-f]+)[ \t]+0x([0-9a-f]+)[ \t]+(\S+)", re.M)
+# output section header: starts in column 0, e.g. ".text 0x26000 0x7f000" or ".data 0x2000 0x40 load address 0xb0000"
+HDR = re.compile(r"^(\.[\w.\-$]+)[ \t]*(?:\n[ \t]+)?0x([0-9a-f]+)[ \t]+0x([0-9a-f]+)(?:[ \t]+load address 0x([0-9a-f]+))?", re.M)
+RAM_BASE = 0x20000000  # nRF52840; everything at or above this address is RAM
 OBJ = re.compile(r"\.(o|obj)\)?$|\.a\)$|\.obj\)$")
 
 
-def kind(sec):
-    if sec.startswith((".bss", ".noinit", ".stack")) or ".bss" in sec or ".noinit" in sec:
-        return "ram"
-    if sec.startswith(".data") or ".data." in sec:
-        return "both"
-    return "flash"
+def where(hdr):
+    """(in_flash, in_ram) for the input sections of one output section, from its header.
+    Header address 0 = not loaded (debug info, comments): skipped. Inside a non-loaded section
+    the input lines carry offsets that merely look like addresses, so the header decides."""
+    addr, lma = hdr
+    if addr == 0:
+        return False, False
+    if addr >= RAM_BASE:
+        return bool(lma), True      # RAM; a load address means start-up values are kept in flash too
+    return True, False
 
 
 def read_config(path):
@@ -102,16 +109,40 @@ def main():
     i = txt.find("Linker script and memory map")
     txt = txt[i:] if i >= 0 else txt
     fl, rm = collections.Counter(), collections.Counter()
+    heads = [(h.start(), (int(h.group(2), 16), h.group(4))) for h in HDR.finditer(txt)]
+    starts = [p for p, _ in heads]
     for m in SEC.finditer(txt):
-        sec, size, path = m.group(1), int(m.group(3), 16), m.group(4)
+        size, path = int(m.group(3), 16), m.group(4)
         if size == 0 or not OBJ.search(path):
             continue
+        i = bisect.bisect_right(starts, m.start()) - 1
+        if i < 0:
+            continue
+        in_f, in_r = where(heads[i][1])
+        if not (in_f or in_r):
+            continue
         grp = next((n for n, r in rules if r.search(path)), None) or auto_group(path)
-        k = kind(sec)
-        if k in ("flash", "both"):
+        if in_f:
             fl[grp] += size
-        if k in ("ram", "both"):
+        if in_r:
             rm[grp] += size
+    # what the linker really placed (output sections) - the difference is padding/alignment and
+    # data that belongs to no object file; it gets its own row so the table adds up
+    flash_tot = ram_tot = 0
+    for h in HDR.finditer(txt):
+        addr, size = int(h.group(2), 16), int(h.group(3), 16)
+        if addr == 0 or size == 0:
+            continue
+        if addr >= RAM_BASE:
+            ram_tot += size
+            if h.group(4):
+                flash_tot += size
+        else:
+            flash_tot += size
+    PAD = "(padding, alignment, no file)"
+    if flash_tot or ram_tot:
+        fl[PAD] = flash_tot - sum(fl.values())
+        rm[PAD] = ram_tot - sum(rm.values())
     fkb, rkb = cfg["MEMMAP_FLASH_KB"], cfg["MEMMAP_RAM_KB"]
     rows = sorted(set(fl) | set(rm), key=lambda g: -(fl[g] + rm[g]))
     if cfg["MEMMAP_ROWS"]:
@@ -121,8 +152,8 @@ def main():
     for g in rows:
         out.append(f"{g:40s} {fl[g]/1024:9.1f} {100*fl[g]/1024/fkb:7.1f}% {rm[g]/1024:8.1f} {100*rm[g]/1024/rkb:6.1f}%")
     tf, tr = sum(fl.values()), sum(rm.values())
-    out.append(f"{'TOTAL (all rows)':40s} {tf/1024:9.1f} {100*tf/1024/fkb:7.1f}% {tr/1024:8.1f} {100*tr/1024/rkb:6.1f}%")
-    out.append("(RAM = static data only. The 'Memory region' lines at the end of the log are the authority for totals.)")
+    out.append(f"{'TOTAL':40s} {tf/1024:9.1f} {100*tf/1024/fkb:7.1f}% {tr/1024:8.1f} {100*tr/1024/rkb:6.1f}%")
+    out.append("(TOTAL should be close to the 'Memory region' FLASH/RAM lines at the end of the log.)")
     out.append("=== end KORZ MEMMAP ===")
     print("\n".join(out))
 

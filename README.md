@@ -36,8 +36,9 @@ Automatically, from the path of each object file in the linker map:
 `module: <name>` for every west module (korz-epaper, keyfx, lvgl, ...), `ZMK: <area>`,
 `Zephyr: <area>` (e.g. bluetooth) and the C library. Your own `MEMMAP_GROUP` rules win.
 
-RAM in the table is static data only. The `Memory region` lines at the end of the build log are
-the authority for the totals.
+Debug info is not counted. A `(padding, alignment, no file)` row holds what the linker placed that
+belongs to no object file, so TOTAL matches the `Memory region` FLASH and RAM lines at the end of the
+build log (those lines stay the authority).
 
 ## Test (on a computer)
 

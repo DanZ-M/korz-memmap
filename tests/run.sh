@@ -9,5 +9,8 @@ chk '^module: lvgl +0\.0 +0\.0% +16\.0 ' "lvgl RAM 16.0 KB"
 chk '^module: keyfx +4\.0 .* 0\.8 ' "keyfx 4.0 flash / 0.8 RAM"
 chk '^Zephyr: subsys/bluetooth +12\.0 ' "bluetooth 12.0 KB"
 chk '^ZMK: behaviors +1\.0 ' "ZMK behaviors 1.0 KB"
+chk '^ZMK: combos +0\.0 ' "debug info (non-loaded sections) is not counted as flash"
+chk '^\(padding, alignment, no file\) +2\.4 ' "padding row = linker total minus attributed (2.4 KB flash)"
+chk '^TOTAL +36\.0 .* 17\.0 ' "TOTAL = linker output sections (36.0 KB flash, 17.0 KB RAM)"
 python3 memmap.py --dir /nonexistent >/dev/null && echo "ok   missing map does not fail" || { echo "FAIL missing map"; fail=1; }
 exit $fail
