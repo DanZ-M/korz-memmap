@@ -20,8 +20,9 @@ import argparse, bisect, collections, glob, os, re, sys
 # input section line: one space/tab at the line start, only [ \t] between fields (a section
 # header such as ".text 0xADDR 0xSIZE" must not swallow the line that follows it)
 SEC = re.compile(r"^[ \t](\.[\w.\-$]+)[ \t]*(?:\n[ \t]+)?0x([0-9a-f]+)[ \t]+0x([0-9a-f]+)[ \t]+(\S+)", re.M)
-# output section header: starts in column 0, e.g. ".text 0x26000 0x7f000" or ".data 0x2000 0x40 load address 0xb0000"
-HDR = re.compile(r"^(\.[\w.\-$]+)[ \t]*(?:\n[ \t]+)?0x([0-9a-f]+)[ \t]+0x([0-9a-f]+)(?:[ \t]+load address 0x([0-9a-f]+))?", re.M)
+# output section header: starts in column 0, e.g. "text 0x26000 0x7f000" or "datas 0x2000 0x40 load address 0xb0000"
+# (Zephyr names most output sections WITHOUT a leading dot: text, rodata, datas, bss, noinit, ...)
+HDR = re.compile(r"^([.\w][\w.\-$]*)[ \t]*(?:\n[ \t]+)?0x([0-9a-f]+)[ \t]+0x([0-9a-f]+)(?:[ \t]+load address 0x([0-9a-f]+))?", re.M)
 RAM_BASE = 0x20000000  # nRF52840; everything at or above this address is RAM
 OBJ = re.compile(r"\.(o|obj)\)?$|\.a\)$|\.obj\)$")
 
@@ -153,6 +154,12 @@ def main():
         out.append(f"{g:40s} {fl[g]/1024:9.1f} {100*fl[g]/1024/fkb:7.1f}% {rm[g]/1024:8.1f} {100*rm[g]/1024/rkb:6.1f}%")
     tf, tr = sum(fl.values()), sum(rm.values())
     out.append(f"{'TOTAL':40s} {tf/1024:9.1f} {100*tf/1024/fkb:7.1f}% {tr/1024:8.1f} {100*tr/1024/rkb:6.1f}%")
+    pf, pr = fl.get(PAD, 0), rm.get(PAD, 0)
+    if (flash_tot and abs(pf) > 0.25 * flash_tot) or (ram_tot and abs(pr) > 0.25 * ram_tot):
+        out.append("WARNING: more than 25% of the linker total is not attributed to a file - the table may be unreliable.")
+        big = sorted(((int(h.group(3), 16), h.group(1), int(h.group(2), 16), h.group(4)) for h in HDR.finditer(txt)), reverse=True)[:12]
+        out.append("  largest output sections seen (size, name, address, load address): " + "; ".join(
+            f"{sz} {nm} 0x{ad:x}" + (f" lma 0x{lm}" if lm else "") for sz, nm, ad, lm in big))
     out.append("(TOTAL should be close to the 'Memory region' FLASH/RAM lines at the end of the log.)")
     out.append("=== end KORZ MEMMAP ===")
     print("\n".join(out))
